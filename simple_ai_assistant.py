@@ -1,10 +1,14 @@
 from openai import OpenAI
 from dotenv import load_dotenv
-from tools import TOOLS, FUNCTION_NAME_TO_FUNCTION_MAP
-import json
+from tools import TOOLS
+from Utilities.utilities import log
+from tools import run_tool
 import os
 
 load_dotenv()
+
+#Safety limit: The max number of model rounds for one user question
+MAX_STEPS = 5
 
 client = OpenAI(
     base_url=os.getenv("BASE_URL"),
@@ -40,7 +44,8 @@ def chat():
             "content": msg
         })
 
-        while True:
+        # Chain tool calling
+        for step in range(MAX_STEPS):
 
             response = client.chat.completions.create(
                 model=os.getenv("MODEL"),
@@ -56,32 +61,34 @@ def chat():
                 assistant_message.model_dump(exclude_none=True)
             )
 
+            # print("\nResponse: ", response)
+
             requiredTools = assistant_message.tool_calls
 
             # No tool calls: display final response
             if not requiredTools:
-                print("\nAssistant:", assistant_message.content)
+                print("\nAssistant:", assistant_message.content or "")
                 break
+
+            log(f"Step {step+1}: model requested {len(assistant_message.tool_calls)} tool calls")
 
             # Execute requested tools
             for tool_call in requiredTools:
 
-                func_name = tool_call.function.name  # it gives function which is of type string
-
-                func_args = json.loads(tool_call.function.arguments or "{}")  # it gives dictionary which gives argument variable name and its value. json.loads converts json to dictionary
-
-                fn = FUNCTION_NAME_TO_FUNCTION_MAP[func_name]
-
-                result = fn(**func_args)  # ** is for unpacking the dictionary. which looks like name="Abhishek"
-
-                print(f"\nExecuting: {func_name}")
-                print(f"Result: {result}")
+                result = run_tool(tool_call)
 
                 messages.append({
                     "role": "tool",
                     "tool_call_id": tool_call.id,
                     "content": str(result)
                 })
-
+        else: # this executes only when we use MAX_STEPS that is we completed loop.
+            fallback = "Sorry, I could not finish this within step limit."
+            messages.append({
+                "role" : "assistant",
+                "content" : fallback
+            })
+            print("\nAssistant: ", fallback)
+            continue
 
 chat()

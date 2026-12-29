@@ -2,6 +2,7 @@ from datetime import datetime
 import requests
 import json
 from Utilities.utilities import log
+from rag import search
 
 def get_current_time():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -14,6 +15,21 @@ def get_city_weather(city: str):
 
 def get_my_location():
     return "Mumbai"
+
+def search_knowledge_base(query):
+    results = search(query, 3)
+
+    blocks_str = ""
+
+    for r in results:
+        filename = r["source"]
+        chunk_id = r["chunk_id"]
+        chunk_text = r["text"]
+
+        header = f"[{filename} #{chunk_id}]"
+        blocks_str += f"{header}\n{chunk_text}\n\n"
+
+    return blocks_str
 
 
 TOOLS = [
@@ -49,6 +65,23 @@ TOOLS = [
             "description" : "Returns the location where I live currently. Use it when user is talking about his or her location or home",
             "parameters" : {"type" : "object", "properties" : {}}
         }
+    },
+    {
+        "type" : "function",
+        "function" : {
+            "name" : "search_knowledge_base",
+            "description" : "Searches for Zorvex Technologies company knowledge base: leave, manager, hr hiring, tech, incident, reports and travel expense policies. Use it for any question about company policies or documents. Returns the most relevant passages with their source.",
+            "parameters" : {
+                "type" : "object",
+                "properties" : {
+                    "query" : {
+                        "type" : "string",
+                        "description" : "The user's question, rewritten as  a short, self contained search query."
+                    }
+                },
+                "required" : ["query"]
+            }
+        }
     }
 ]
 
@@ -56,7 +89,8 @@ TOOLS = [
 FUNCTION_NAME_TO_FUNCTION_MAP = {
     "get_current_time" : get_current_time,
     "get_city_weather" : get_city_weather,
-    "get_my_location" : get_my_location
+    "get_my_location" : get_my_location,
+    "search_knowledge_base" : search_knowledge_base
 }
 
 

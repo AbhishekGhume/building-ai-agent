@@ -2,7 +2,7 @@ from datetime import datetime
 import requests
 import json
 from Utilities.utilities import log
-from rag import search
+from mcp_servers.knowledgeBase.rag import search
 
 def get_current_time():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
